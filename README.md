@@ -1,5 +1,7 @@
 # Event Monitoring System
 
+[Russian version](README.ru.md)
+
 A full-stack event monitoring platform for collecting infrastructure events, processing them through rule-based analysis, and turning high-severity signals into trackable incidents.
 
 The project was built as a diploma MVP and is structured as a portfolio-ready example of a distributed system: Go microservices, PostgreSQL, Kafka, React, Grafana, JWT authentication, role-based access control, audit logging, and Docker Compose orchestration.
