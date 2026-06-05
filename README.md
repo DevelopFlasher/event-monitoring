@@ -1,120 +1,132 @@
 # Event Monitoring System
 
-Микросервисная ИТ-система мониторинга и анализа событий в распределённых информационных системах (дипломный MVP).
+A full-stack event monitoring platform for collecting infrastructure events, processing them through rule-based analysis, and turning high-severity signals into trackable incidents.
 
-## Описание
+The project was built as a diploma MVP and is structured as a portfolio-ready example of a distributed system: Go microservices, PostgreSQL, Kafka, React, Grafana, JWT authentication, role-based access control, audit logging, and Docker Compose orchestration.
 
-Система принимает события от внешних сервисов и генератора, сохраняет их в PostgreSQL, публикует в Kafka, обрабатывает по правилам анализа, создаёт инциденты и отображает данные в React-интерфейсе и Grafana.
+## Highlights
 
-**Полный цикл:** генерация → приём → БД → Kafka → обработка → правила → инцидент → UI / Grafana.
+- Event ingestion API with validation and Kafka publishing
+- Kafka processor that applies configurable analysis rules
+- Incident lifecycle tracking with status changes and audit history
+- React dashboard for events, incidents, rules, reports, and administration
+- Grafana dashboard provisioned automatically from repository files
+- Demo users with role-based access: admin, operator, analyst
+- One-command local launch with Docker Compose
 
-## Архитектура
+## Architecture
 
+```text
+event-generator -> event-ingestion -> PostgreSQL
+                         |
+                         v
+                       Kafka
+                         |
+                         v
+                  event-processor -> PostgreSQL
+                         |
+                         v
+React frontend -> api-service -> PostgreSQL
+Grafana ----------------> PostgreSQL
 ```
-[event-generator] ──HTTP──► [event-ingestion] ──► PostgreSQL
-                                │
-                                └──► Kafka (topic: events)
-                                         │
-                                         ▼
-                               [event-processor] ──► PostgreSQL
-                                         │              (incidents, audit)
-                                         ▼
-[React frontend] ◄──HTTP──► [api-service] ◄──► PostgreSQL
-[Grafana] ◄──────────────────────────────────► PostgreSQL
-```
 
-## Состав сервисов
+## Tech Stack
 
-| Сервис | Назначение | Порт (host) |
-|--------|------------|-------------|
-| `postgres` | Хранение данных | 5432 |
-| `kafka` | Очередь событий | 9092 |
-| `event-ingestion` | Приём и публикация событий | 8081 |
-| `event-processor` | Обработка из Kafka, правила, инциденты | — |
-| `api` | REST API для UI | 8080 |
-| `frontend` | React SPA (nginx) | 3000 |
-| `grafana` | Аналитика | 3002 |
-| `event-generator` | Тестовые события | — |
+| Area | Technologies |
+| --- | --- |
+| Backend | Go 1.22, Chi, pgx, kafka-go, JWT |
+| Frontend | React 18, Vite, TypeScript |
+| Data | PostgreSQL 16 |
+| Messaging | Apache Kafka 3.8 in KRaft mode |
+| Observability | Grafana 10 |
+| Runtime | Docker, Docker Compose |
 
-## Стек
+## Services
 
-- Go 1.22, Chi, pgx, kafka-go, JWT
-- PostgreSQL 16
-- Apache Kafka 3.8 (официальный образ `apache/kafka`, KRaft)
-- React 18 + Vite + TypeScript
-- Grafana 10
-- Docker Compose
+| Service | Purpose | Port |
+| --- | --- | --- |
+| `postgres` | Application database | `5432` |
+| `kafka` | Event stream | `9092` |
+| `event-ingestion` | Receives and publishes events | `8081` |
+| `event-processor` | Consumes events and creates incidents | internal |
+| `api` | REST API for the frontend | `8080` |
+| `frontend` | React SPA served by nginx | `3000` |
+| `grafana` | Analytics dashboard | `3002` |
+| `event-generator` | Demo event producer | internal |
 
-## Запуск
+## Quick Start
 
-### Требования
+### Requirements
 
-- Docker Desktop / Docker Engine + Docker Compose v2
-- 4+ GB RAM для Kafka и сборки образов
+- Docker Desktop or Docker Engine with Docker Compose v2
+- At least 4 GB of available RAM for Kafka and image builds
 
-### Команды
+### Run
 
 ```bash
-cd event-monitoring
 docker compose up --build -d
 ```
 
-Первый запуск занимает 3–10 минут (сборка Go-образов и npm).
+The first launch can take several minutes while Docker builds the Go services and frontend image.
 
-Проверка статуса:
+Check the containers:
 
 ```bash
 docker compose ps
 ```
 
-Остановка:
+Stop the stack:
 
 ```bash
 docker compose down
 ```
 
-С удалением данных БД:
+Reset all persisted demo data:
 
 ```bash
 docker compose down -v
 ```
 
-## Адреса
+## Local URLs
 
-| Компонент | URL |
-|-----------|-----|
+| Component | URL |
+| --- | --- |
 | Frontend | http://localhost:3000 |
 | API | http://localhost:8080 |
-| Ingestion | http://localhost:8081 |
+| Event ingestion | http://localhost:8081 |
 | Grafana | http://localhost:3002 |
 
-## Тестовые учётные записи
+## Demo Accounts
 
-| Email | Пароль | Роль |
-|-------|--------|------|
-| admin@example.com | admin123 | admin |
-| analyst@example.com | analyst123 | analyst |
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | `admin@example.com` | `admin123` |
+| Operator | `operator@example.com` | `operator123` |
+| Analyst | `analyst@example.com` | `analyst123` |
 
-**Grafana:** `admin` / `grafana`
+Grafana demo login: `admin` / `grafana`.
 
-## Демонстрационный сценарий
+## Demo Flow
 
-1. Запустите `docker compose up --build -d`.
-2. Дождитесь healthy-статуса `postgres` и `kafka` (`docker compose ps`).
-3. Откройте http://localhost:3000 и войдите как `admin@example.com` / `admin123`.
-4. На **Dashboard** — сводка событий и инцидентов.
-5. **События** — фильтры, список; откройте карточку и JSON payload.
-6. **Инциденты** — измените статус, посмотрите историю действий.
-7. **Правила** — просмотр seed-правил анализа.
-8. Подождите 1–2 минуты: `event-generator` шлёт события каждые 5 с.
-9. Обновите списки — новые события со статусами `processed` / `incident_created`.
-10. **Отчёты / Grafana** → http://localhost:3002, dashboard **Event Monitoring Analytics**.
+1. Start the stack with `docker compose up --build -d`.
+2. Wait until `postgres` and `kafka` are healthy.
+3. Open http://localhost:3000 and sign in as `admin@example.com`.
+4. Use the dashboard to review event and incident totals.
+5. Open the events page to inspect incoming demo events and payload JSON.
+6. Open incidents to update statuses and review audit history.
+7. Review analysis rules from the admin interface.
+8. Wait for `event-generator` to publish fresh events.
+9. Open Grafana at http://localhost:3002 and view the provisioned analytics dashboard.
 
-## Основные API
+## API Overview
 
-Базовый URL: `http://localhost:8080`
+Base URL:
 
-### Авторизация
+```text
+http://localhost:8080
+```
+
+Authentication:
 
 ```http
 POST /api/v1/auth/login
@@ -123,115 +135,84 @@ Content-Type: application/json
 {"email":"admin@example.com","password":"admin123"}
 ```
 
-Ответ: `{ "token": "...", "user": { "id", "email", "role" } }`
-
-Далее: `Authorization: Bearer <token>`
-
-### События
-
-- `GET /api/v1/events?source=&event_type=&severity=&status=&from=&to=`
-- `GET /api/v1/events/{id}`
-
-### Инциденты
-
-- `GET /api/v1/incidents?status=&severity=&source=&from=&to=`
-- `GET /api/v1/incidents/{id}`
-- `PATCH /api/v1/incidents/{id}/status` — body: `{"status":"in_progress"}`
-- `GET /api/v1/incidents/{id}/audit`
-
-### Правила (admin — создание/изменение)
-
-- `GET /api/v1/rules`
-- `GET /api/v1/rules/{id}`
-- `POST /api/v1/rules` (admin)
-- `PUT /api/v1/rules/{id}` (admin)
-
-### Прочее
-
-- `GET /api/v1/dashboard`
-- `GET /api/v1/audit` (admin)
-- `GET /api/v1/auth/me`
-
-### Приём событий (ingestion)
+Use the returned token as:
 
 ```http
-POST http://localhost:8081/api/v1/events
+Authorization: Bearer <token>
 ```
 
-Пример тела — см. ТЗ (source, event_type, severity, occurred_at, payload).
+Main endpoints:
 
-## Роли
+| Endpoint | Description |
+| --- | --- |
+| `GET /api/v1/dashboard` | Aggregated dashboard metrics |
+| `GET /api/v1/events` | Search and filter events |
+| `GET /api/v1/events/{id}` | Event details |
+| `GET /api/v1/incidents` | Search and filter incidents |
+| `GET /api/v1/incidents/{id}` | Incident details |
+| `PATCH /api/v1/incidents/{id}/status` | Update incident status |
+| `GET /api/v1/incidents/{id}/audit` | Incident audit trail |
+| `GET /api/v1/rules` | List analysis rules |
+| `POST /api/v1/rules` | Create a rule as admin |
+| `PUT /api/v1/rules/{id}` | Update a rule as admin |
+| `GET /api/v1/audit` | Global audit log as admin |
+| `POST /api/v1/events` on port `8081` | Ingest an external event |
 
-| Право | admin | analyst |
-|-------|:-----:|:-------:|
-| Просмотр событий | ✓ | ✓ |
-| Просмотр инцидентов | ✓ | ✓ |
-| Изменение статуса инцидента | ✓ | ✓ |
-| История по инциденту | ✓ | ✓ |
-| Правила (просмотр) | ✓ | ✓ |
-| Правила (создание/изменение) | ✓ | — |
-| Журнал действий (общий) | ✓ | — |
-| Отчёты / Grafana | ✓ | ✓ |
+## Repository Structure
 
-Проверка прав — на backend (JWT + middleware).
-
-## Логика обработки событий
-
-1. **Ingestion** валидирует поля, пишет в `events` (status `new`), публикует в Kafka.
-2. **Processor** читает сообщение, загружает активные `analysis_rules`.
-3. Для каждого правила проверяются условия (`equals`, `not_equals`, `greater_than`, `less_than`, `contains`) по полям события и `payload.*`.
-4. При совпадении создаётся `incident`, запись в `audit_log`, статус события `incident_created`.
-5. Если правило не сработало — статус `processed`.
-6. Все значимые действия фиксируются в `audit_log`.
-
-## Переменные окружения
-
-См. `.env.example`. Для production обязательно смените `JWT_SECRET` и пароли PostgreSQL.
-
-## Troubleshooting
-
-### Kafka не становится healthy
-
-- Первый запуск Kafka может занять 60–90 с — подождите, пока статус станет `healthy`.
-- Проверьте логи: `docker compose logs kafka`
-- Если образ `apache/kafka:3.8.1` не скачивается, выполните вручную: `docker pull apache/kafka:3.8.1`
-
-### API / ingestion падают с ошибкой БД
-
-- Убедитесь, что `postgres` healthy: `docker compose logs postgres`
-- При повреждённом volume: `docker compose down -v` и пересоздайте.
-
-### Не удаётся войти
-
-- Дождитесь старта `api` (он обновляет bcrypt-пароли seed-пользователей).
-- Логи: `docker compose logs api`
-
-### Frontend не видит API
-
-- В Docker запросы идут через nginx proxy `/api` → `api:8080`.
-- Для локальной разработки: `cd frontend && npm install && npm run dev` (proxy в `vite.config.ts`).
-
-### Grafana без данных
-
-- Убедитесь, что datasource **PostgreSQL** подключён (Provisioning).
-- Сгенерируйте события и подождите обновления панелей (refresh 30s).
-
-### Сборка Go падает на `go mod`
-
-- Проверьте доступ в интернет при `docker compose build`.
-- Локально: `go mod tidy` в корне проекта.
-
-## Структура репозитория
-
-```
-cmd/ingestion, cmd/processor, cmd/api, cmd/generator
-internal/config, database, models, repository, rules, auth, kafka, api/handlers
-db/init/          — SQL schema + seed
-frontend/         — React UI
-grafana/          — provisioning dashboards
-docker-compose.yml
+```text
+cmd/
+  api/          REST API service
+  generator/    demo event generator
+  ingestion/    event ingestion service
+  processor/    Kafka event processor
+internal/
+  api/          HTTP handlers
+  auth/         JWT, password hashing, demo users
+  config/       environment configuration
+  database/     PostgreSQL connection
+  kafka/        producer and consumer helpers
+  models/       domain models
+  repository/   database access layer
+  rules/        rule evaluation engine
+db/init/        schema and seed data
+frontend/       React and Vite application
+grafana/        provisioned datasource and dashboards
 ```
 
-## Лицензия
+## Development
 
-Учебный проект (дипломный MVP).
+Run backend checks:
+
+```bash
+go test ./...
+```
+
+Build the frontend:
+
+```bash
+cd frontend
+npm install
+npm run build
+```
+
+## Configuration
+
+Copy `.env.example` to `.env` for local overrides. The repository intentionally ignores `.env` so local secrets do not get committed.
+
+For any non-demo deployment, change `JWT_SECRET`, PostgreSQL credentials, and Grafana credentials before exposing the services.
+
+## Portfolio Notes
+
+This repository demonstrates:
+
+- designing a small distributed monitoring architecture
+- implementing service boundaries in Go
+- integrating Kafka and PostgreSQL in a Dockerized environment
+- building an operational UI with React and TypeScript
+- provisioning observability assets as code
+- documenting a runnable full-stack system for review
+
+## License
+
+Educational portfolio project.
